@@ -153,12 +153,16 @@ impl Survival {
 
 /// How many of `count` items of this id the bag can still take, given what it holds now.
 pub fn fits_in_bag(bag_kg: f32, body_kg: f32, id: &str, count: u32) -> u32 {
+    fits_by_weight(bag_kg, body_kg, item_weight(id), count)
+}
+
+/// Same as `fits_in_bag`, for a caller that already knows one item's weight in kilograms.
+pub fn fits_by_weight(bag_kg: f32, body_kg: f32, each_kg: f32, count: u32) -> u32 {
     let room = carry_capacity(body_kg) - bag_kg;
-    if room <= 0.0 {
-        return 0;
+    if room <= 0.0 || each_kg <= 0.0 {
+        return if each_kg <= 0.0 { count } else { 0 };
     }
-    let each = item_weight(id);
-    let by_weight = (room / each).floor() as u32;
+    let by_weight = (room / each_kg).floor() as u32;
     by_weight.min(count)
 }
 

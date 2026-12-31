@@ -198,6 +198,18 @@ impl<I: Copy + Eq, K: Clone + Eq, V: Clone + PartialEq> PlayerInventory<I, K, V>
             !s.read().is_empty() && s.read().same_item_components(&stack.read())
         })
     }
+    /// WorldShift: what the 36 bag slots weigh, in kilograms. `weight_of` gives one item's weight.
+    pub fn bag_weight_kg(&self, weight_of: impl Fn(I) -> f32) -> f32 {
+        self.items().iter().fold(0.0_f32, |kg, slot| {
+            let stack = slot.read();
+            if stack.is_empty() {
+                kg
+            } else {
+                kg + weight_of(stack.item()) * stack.count() as f32
+            }
+        })
+    }
+
     pub fn count_item(&self, item: I) -> i32 {
         (0..43).fold(0_i32, |n, i| {
             let s = self.get(i).expect("valid slot");
