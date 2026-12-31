@@ -258,6 +258,9 @@ pub struct WorldOptions {
     /// Starling: the content mods adding blocks or items the world plays with; none chosen, the
     /// ones running now (world_content.rs).
     pub mods: Option<std::collections::BTreeSet<String>>,
+    /// WorldShift: the mode of this world.
+    #[serde(default)]
+    pub world_mode: WorldMode,
     /// Additional repository sources retained for this creation configuration (not kept in the
     /// JSON a restart reads back).
     #[serde(skip)]
@@ -266,6 +269,39 @@ pub struct WorldOptions {
     /// button cycles the extended list, with Debug Mode.
     pub alt_down: bool,
 }
+/// WorldShift's world mode. Both modes load only the mods in `WORLD_SHIFT_MODS`. Shaders,
+/// resource packs and data packs are never affected by it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+pub enum WorldMode {
+    #[default]
+    Rpg,
+    RealisticSurvival,
+}
+
+/// horizon-mod.toml ids allowed in the two WorldShift modes.
+pub const WORLD_SHIFT_MODS: &[&str] = &[
+    "momawds_optimization", // performance
+    "perf_boost",           // performance (built for 26.4.1)
+    "trailgrid_maps",       // map
+    "fallingtrees",         // tree felling (built for 26.4.1)
+];
+
+impl WorldMode {
+    pub fn toggled(self) -> Self {
+        match self {
+            WorldMode::Rpg => WorldMode::RealisticSurvival,
+            WorldMode::RealisticSurvival => WorldMode::Rpg,
+        }
+    }
+
+    /// Whether a mod from the mods folder may load in a world of this mode.
+    pub fn allows_mod(self, id: &str) -> bool {
+        match self {
+            WorldMode::Rpg | WorldMode::RealisticSurvival => WORLD_SHIFT_MODS.contains(&id),
+        }
+    }
+}
+
 impl Default for WorldOptions {
     fn default() -> Self {
         Self {
@@ -289,12 +325,33 @@ impl Default for WorldOptions {
             data_packs: vec!["vanilla".into()],
             pack_dir: None,
             mods: None,
+            world_mode: WorldMode::Rpg,
             additional_data_packs: std::sync::Arc::from([]),
             alt_down: false,
         }
     }
 }
 impl WorldOptions {
+    /// Drops the mods this world's mode does not allow.
+    pub fn filter_mods(&mut self) {
+        let mode = self.world_mode;
+        if let Some(mods) = &mut self.mods {
+            mods.retain(|id| mode.allows_mod(id));
+        }
+    }
+
+    /// The mode saved with the world; a world without the file is `Rpg`.
+    pub fn read_world_mode(dir: &Path) -> WorldMode {
+        std::fs::read_to_string(dir.join("worldshift_mode.json"))
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default()
+    }
+
+    pub fn write_world_mode(&self, dir: &Path) -> std::io::Result<()> {
+        let text = serde_json::to_string(&self.world_mode).map_err(std::io::Error::other)?;
+        std::fs::write(dir.join("worldshift_mode.json"), text)
+    }
     /// Refresh additional sources and insert required packs while preserving
     /// the chosen ids, including folder packs already copied to the new world.
     pub fn set_additional_data_packs(
@@ -492,6 +549,10 @@ impl WorldOptions {
                 // had, so a fixed biome the player chose starts over at the
                 // single-biome preset's own.
                 self.single_biome = "minecraft:plains".into();
+            }
+            32 => {
+                self.world_mode = self.world_mode.toggled();
+                self.filter_mods();
             }
             27 => self.structures = !self.structures,
             28 => self.bonus_chest = !self.bonus_chest,
