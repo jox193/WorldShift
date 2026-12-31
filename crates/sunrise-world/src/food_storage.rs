@@ -1,6 +1,9 @@
 //! FoodData fields in a vanilla player NBT compound.
 use {
-    crate::food::FoodData,
+    crate::{
+        food::FoodData,
+        survival::{BODY_KG_MAX, BODY_KG_MIN, MAX_STAMINA},
+    },
     sunrise_core::nbt::{Compound, JavaString, Tag},
 };
 fn int(tag: Option<&Tag>, default: i32) -> i32 {
@@ -34,6 +37,11 @@ impl FoodData {
         self.timer = int(get("foodTickTimer"), 0);
         self.saturation = float(get("foodSaturationLevel"), 5.0);
         self.exhaustion = float(get("foodExhaustionLevel"), 0.0);
+        // WorldShift: stamina, fainting and body weight. A world saved before them starts full.
+        let start = crate::survival::Survival::default();
+        self.survival.stamina = float(get("wsStamina"), start.stamina).clamp(0.0, MAX_STAMINA);
+        self.survival.fainted = int(get("wsFainted"), 0) != 0;
+        self.survival.body_kg = float(get("wsBodyKg"), start.body_kg).clamp(BODY_KG_MIN, BODY_KG_MAX);
     }
     /// Writes these four fields while preserving other player data. Java float
     /// tag factories normalize both signed zeros to the shared positive zero.
@@ -43,5 +51,8 @@ impl FoodData {
         tag.insert("foodTickTimer".into(), Tag::Int(self.timer));
         tag.insert("foodSaturationLevel".into(), float(self.saturation));
         tag.insert("foodExhaustionLevel".into(), float(self.exhaustion));
+        tag.insert("wsStamina".into(), float(self.survival.stamina));
+        tag.insert("wsFainted".into(), Tag::Int(i32::from(self.survival.fainted)));
+        tag.insert("wsBodyKg".into(), float(self.survival.body_kg));
     }
 }
