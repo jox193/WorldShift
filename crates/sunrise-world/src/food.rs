@@ -89,6 +89,12 @@ impl FoodData {
         self.food < 20
     }
     pub fn tick<W: FoodWorld>(&mut self, world: &mut W) -> Result<(), W::Error> {
+        // WorldShift: stamina, fainting and weight run every tick in Realistic Survival.
+        if world.realistic_survival()? {
+            let activity = world.survival_activity()?;
+            let bag = world.bag_kg()?;
+            self.survival_tick(1.0 / 20.0, activity, bag);
+        }
         if !HUNGER_ENABLED {
             // No starvation, and no regeneration from the food bar.
             return Ok(());
@@ -141,6 +147,18 @@ impl FoodData {
 pub trait FoodWorld {
     type Error;
     type Level: Copy;
+    /// WorldShift: whether this player is in a Realistic Survival world. Off unless a world says so.
+    fn realistic_survival(&mut self) -> Result<bool, Self::Error> {
+        Ok(false)
+    }
+    /// WorldShift: what the player is doing now (`Activity::Running` while sprinting, etc.).
+    fn survival_activity(&mut self) -> Result<Activity, Self::Error> {
+        Ok(Activity::Idle)
+    }
+    /// WorldShift: kilograms the bag holds now.
+    fn bag_kg(&mut self) -> Result<f32, Self::Error> {
+        Ok(0.0)
+    }
     fn level(&mut self, food: &mut FoodData) -> Result<Self::Level, Self::Error>;
     fn difficulty(
         &mut self,
