@@ -17,7 +17,7 @@ const TABS: [&str; 3] = [
     "createWorld.tab.more.title",
 ];
 pub use sunrise_sim::save::DIFFICULTIES;
-pub use sunrise_sim::world_options::WorldOptions;
+pub use sunrise_sim::world_options::{WorldMode, WorldOptions};
 
 impl super::Title {
     /// The live Alt state (`Minecraft.hasAltDown`) for an open Create New World screen
@@ -99,11 +99,11 @@ pub(super) fn next_tab_index(
 fn grid(w: f32, h: f32, tab: usize) -> (f32, f32) {
     // Game: the labelled name box (9 + 4 + 20) and three buttons, 8 apart.
     // World: a button row, the labelled seed box and the SwitchGrid
-    // (4 + 20 + 4 + 20 under its empty spacer row). More: three buttons.
+    // (4 + 20 + 4 + 20 under its empty spacer row). More: three buttons and WorldShift's mode.
     let (gw, gh) = match tab {
         0 => (210.0, 117.0),
         1 => (310.0, 117.0),
-        _ => (210.0, 76.0),
+        _ => (210.0, 104.0),
     };
     let area = h - TAB_BAR - FOOTER;
     (
@@ -137,6 +137,17 @@ fn labelled(key: &str, value: String) -> String {
     )
     .plain()
 }
+/// WorldShift's mode button label.
+fn mode_label(mode: WorldMode) -> String {
+    format!(
+        "Mode: {}",
+        match mode {
+            WorldMode::Rpg => "RPG",
+            WorldMode::RealisticSurvival => "Realistic Survival",
+        }
+    )
+}
+
 fn on_off(on: bool) -> String {
     tr(if on { "options.on" } else { "options.off" })
 }
@@ -240,7 +251,8 @@ pub(super) fn buttons(
         ],
         // The More tab, as vanilla lays it out: Game Rules, Experiments
         // (the resources' feature packs), Data Packs.
-        _ => [
+        _ => {
+            let mut more: Vec<Button> = [
             "selectWorld.gameRules",
             "selectWorld.experiments",
             "selectWorld.dataPacks",
@@ -248,7 +260,10 @@ pub(super) fn buttons(
         .iter()
         .enumerate()
         .map(|(i, key)| b(gx, gy + 28.0 * i as f32, 210.0, tr(key), true, 29 + i as u8))
-        .collect(),
+        .collect();
+            more.push(b(gx, gy + 84.0, 210.0, mode_label(o.world_mode), true, 32));
+            more
+        }
     };
     // The footer: two 150-wide buttons 8 apart, centred in its 33 pixels.
     let x = ((w - 308.0) * 0.5).trunc();
