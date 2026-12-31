@@ -43,7 +43,9 @@ fn registered() -> &'static [&'static dyn AddedButton] {
     if let Some(buttons) = TEST_BUTTONS.get() {
         return buttons;
     }
-    sunrise_hooks::title::engine::all()
+    // Starling: no crate's button on the main menu. The buttons crates register are not shown,
+    // so their Mods screen's row (its icon, and the rows that push Singleplayer) never draws.
+    &[]
 }
 
 /// The action of the press the main menu id `id` carried: the screen the registration names,
