@@ -1,4 +1,10 @@
 //! Hunger, saturation, exhaustion and server-side natural regeneration.
+//! WorldShift: Minecraft's hunger is off (`HUNGER_ENABLED`); stamina and body weight from
+//! `crate::survival` take its place.
+use crate::survival::{Activity, Survival};
+
+/// Minecraft's food bar, exhaustion and starvation. Off in WorldShift.
+const HUNGER_ENABLED: bool = false;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Difficulty {
     Peaceful,
@@ -12,6 +18,8 @@ pub struct FoodData {
     pub saturation: f32,
     pub exhaustion: f32,
     pub timer: i32,
+    /// WorldShift: stamina, fainting and body weight (`crate::survival`).
+    pub survival: Survival,
 }
 impl Default for FoodData {
     fn default() -> Self {
@@ -20,6 +28,7 @@ impl Default for FoodData {
             saturation: 5.0,
             exhaustion: 0.0,
             timer: 0,
+            survival: Survival::default(),
         }
     }
 }
@@ -49,19 +58,41 @@ impl FoodData {
         self.eat_properties(nutrition, nutrition as f32 * saturation_modifier * 2.0);
     }
     pub fn eat_properties(&mut self, nutrition: i32, saturation: f32) {
+        self.survival.eat(nutrition as f32);
         self.food = nutrition.wrapping_add(self.food).clamp(0, 20);
         self.saturation = clamp(saturation + self.saturation, 0.0, self.food as f32);
     }
+    /// WorldShift: stamina, fainting and body weight for one tick of `activity`. `bag_kg` is what
+    /// the bag holds now. Called once per player tick by the player's tick.
+    pub fn survival_tick(&mut self, dt: f32, activity: Activity, bag_kg: f32) {
+        self.survival.tick(dt, activity, bag_kg);
+        self.survival.digest(dt, false);
+    }
+
     pub fn add_exhaustion(&mut self, value: f32) {
+        if !HUNGER_ENABLED {
+            return;
+        }
         self.exhaustion = min(self.exhaustion + value, 40.0);
     }
     pub fn has_enough_food(&self) -> bool {
+        if !HUNGER_ENABLED {
+            return true;
+        }
         self.food as f32 > 6.0
     }
     pub fn needs_food(&self) -> bool {
+        // Without hunger the food bar never asks to be filled, so eating is always allowed.
+        if !HUNGER_ENABLED {
+            return true;
+        }
         self.food < 20
     }
     pub fn tick<W: FoodWorld>(&mut self, world: &mut W) -> Result<(), W::Error> {
+        if !HUNGER_ENABLED {
+            // No starvation, and no regeneration from the food bar.
+            return Ok(());
+        }
         let level = world.level(self)?;
         let difficulty = world.difficulty(level, self)?;
         if self.exhaustion > 4.0 {
