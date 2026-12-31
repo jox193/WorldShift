@@ -12,11 +12,8 @@
 // registries. Without it, rustc can link a private copy into the official dylib.
 extern crate sunrise_game as _;
 
-#[cfg(feature = "sunrise-extras")]
-mod mod_audio;
-
 use sunrise_platform::hooks::{self, ClientIdentity, ClientsOnly, GetTheGame, Hooks};
-use sunrise_platform::{hud, lang, mod_rows, pages, release, settings};
+use sunrise_platform::{hud, lang, pages, settings};
 
 /// Every Sunrise part in the game, in the order its hooks run.
 const PARTS: &[&dyn Hooks] = &[
@@ -115,25 +112,10 @@ impl Hooks for HorizonIdentity {
     }
 }
 
-/// Sunrise's row on the Mods screen, after Minecraft.
-static SUNRISE_ROW: mod_rows::Row = mod_rows::Row {
-    id: "sunrise",
-    name: "Sunrise",
-    version: release::VERSION,
-    authors: "sunrise.mods.screen.sunrise.authors",
-    license: "PolyForm Shield 1.0.0",
-    license_url: Some(sunrise_addresses::LICENSE),
-    homepage: Some(sunrise_addresses::WEBSITE),
-    issues: Some(sunrise_addresses::ISSUES),
-    description: "sunrise.mods.screen.sunrise.description",
-};
-
 /// Their settings, in the player's settings files.
 const STORES: &[&dyn settings::Store] = &[
     #[cfg(feature = "sunrise-extras")]
     &sunrise_reconnect::SETTING,
-    #[cfg(feature = "sunrise-extras")]
-    &mod_audio::SETTING,
     &sunrise_discord::SETTING,
     #[cfg(feature = "sunrise-extras")]
     &sunrise_perf_overlay::SETTING,
@@ -142,8 +124,6 @@ const STORES: &[&dyn settings::Store] = &[
 const PAGES: &[&dyn pages::Page] = &[
     #[cfg(feature = "sunrise-extras")]
     &sunrise_reconnect::SECTION,
-    #[cfg(feature = "sunrise-extras")]
-    &mod_audio::SECTION,
     &sunrise_discord::SECTION,
     #[cfg(feature = "sunrise-extras")]
     &sunrise_perf_overlay::SECTION,
@@ -164,7 +144,6 @@ include!(concat!(env!("OUT_DIR"), "/builtins.rs"));
 pub fn register() {
     let late = PARTS.iter().copied().map(hooks::register);
     let late = late.chain(STORES.iter().copied().map(settings::register));
-    let late = late.chain(std::iter::once(mod_rows::register(&SUNRISE_ROW)));
     let late = late.chain(std::iter::once(lang::register(LANG)));
     #[cfg(feature = "sunrise-extras")]
     let late = late.chain(std::iter::once(lang::register(sunrise_reconnect::LANG)));
@@ -232,21 +211,5 @@ mod tests {
             })
         );
         assert_eq!(sunrise_addresses::WEBSITE, "https://playsunrise.net");
-    }
-
-    #[test]
-    fn the_sunrise_row_links_the_shipped_licence_site_and_issues() {
-        assert_eq!(
-            (
-                SUNRISE_ROW.license_url,
-                SUNRISE_ROW.homepage,
-                SUNRISE_ROW.issues
-            ),
-            (
-                Some("https://github.com/sunrise-org/sunrise/blob/main/LICENSE"),
-                Some("https://playsunrise.net"),
-                Some("https://github.com/sunrise-org/sunrise/issues")
-            )
-        );
     }
 }
