@@ -127,6 +127,7 @@ pub mod piston_movement;
 pub mod piston_push;
 pub mod piston_shape;
 pub mod player_food;
+pub mod survival;
 pub mod player_health;
 pub mod player_hurt;
 pub mod player_travel;
@@ -183,4 +184,4 @@ pub mod status_effect;
 pub mod stepped_interpolation;
 pub mod synced_values;
 
-pub mod inventory_use;
+pub mod inventory_use; 
